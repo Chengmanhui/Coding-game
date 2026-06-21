@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>中英智能暗號轉換器</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .container {
+            background-color: #ffffff;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 500px;
+        }
+        h2 {
+            text-align: center;
+            color: #333333;
+            margin-bottom: 20px;
+        }
+        .input-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #555555;
+        }
+        textarea {
+            width: 100%;
+            height: 80px;
+            padding: 12px;
+            border: 1px solid #cccccc;
+            border-radius: 6px;
+            box-sizing: border-box;
+            font-size: 16px;
+            resize: none;
+            transition: border-color 0.3s;
+        }
+        textarea:focus {
+            outline: none;
+            border-color: #2a9d8f;
+        }
+        button {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            color: #ffffff;
+            background-color: #2a9d8f;
+            transition: background-color 0.3s, transform 0.1s;
+            margin-bottom: 15px;
+        }
+        button:hover {
+            background-color: #238075;
+        }
+        button:active {
+            transform: scale(0.98);
+        }
+        .status {
+            font-size: 14px;
+            color: #666;
+            text-align: center;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>🔒 雙向暗號轉換器</h2>
+    
+    <div class="input-group">
+        <label for="inputText">請輸入 中文字 或 暗號：</label>
+        <textarea id="inputText" placeholder="例如：蘋果 或 elppa"></textarea>
+    </div>
+
+    <button onclick="process()">轉 換</button>
+
+    <div class="input-group">
+        <label for="outputText">輸出結果：</label>
+        <textarea id="outputText" readonly placeholder="結果會顯示在這裡..."></textarea>
+    </div>
+
+    <div class="status" id="statusText">請輸入內容後點擊轉換按鈕</div>
+</div>
+
+<script>
+    // 判斷是否為中文字
+    function isChinese(text) {
+        return /[\u3007\u4e00-\u9fa5]/.test(text);
+    }
+
+    // 反轉字串函式（例: apple -> elppa / elppa -> apple）
+    function reverseString(str) {
+        return str.split('').reverse().join('');
+    }
+
+    // 透過 Google 翻譯 API 取得翻譯（動態調整來源與目標語言）
+    async function translateText(text, sourceLang, targetLang) {
+        const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sourceLang}&tl=${targetLang}&dt=t&q=${encodeURIComponent(text)}`;
+        try {
+            const response = await fetch(url);
+            const data = await response.json();
+            if (data && data[0] && data[0][0] && data[0][0][0]) {
+                return data[0][0][0].trim().toLowerCase();
+            }
+            return text;
+        } catch (error) {
+            throw new Error("無法連接翻譯伺服器，請檢查網路連線。");
+        }
+    }
+
+    async function process() {
+        const inputVal = document.getElementById('inputText').value.trim();
+        const outputField = document.getElementById('outputText');
+        const statusText = document.getElementById('statusText');
+
+        if (inputVal === "") {
+            alert("請輸入內容！");
+            return;
+        }
+
+        outputField.value = "";
+        statusText.innerText = "處理中...";
+
+        try {
+            if (isChinese(inputVal)) {
+                // 1. 輸入為「中文字」-> 設定來源中文(zh-TW)、目標英文(en) -> 翻譯 -> 反轉輸出「暗號」
+                statusText.innerText = "偵測為中文，正在進行翻譯與加密...";
+                const english = await translateText(inputVal, 'zh-TW', 'en');
+                const cipher = reverseString(english);
+                outputField.value = cipher;
+                statusText.innerText = `已成功將「${inputVal}」加密！`;
+            } else {
+                // 2. 輸入為「暗號」-> 先反轉還原為英文 -> 設定來源英文(en)、目標中文(zh-TW) -> 翻譯輸出「中文」
+                statusText.innerText = "偵測為暗號，正在進行解密與翻譯...";
+                const rawEnglish = reverseString(inputVal);
+                const chinese = await translateText(rawEnglish, 'en', 'zh-TW');
+                outputField.value = chinese;
+                statusText.innerText = `已成功將暗號「${inputVal}」還原！`;
+            }
+        } catch (error) {
+            statusText.innerText = "發生錯誤：" + error.message;
+        }
+    }
+</script>
+
+</body>
+</html>
